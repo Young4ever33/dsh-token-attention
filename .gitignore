@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output (npm publish builds from source via prepare; dist stays local)
+dist/
+
+# runtime data
+data/
+
+# local caches & tooling
+.npm-cache/
+.dsh-vision-toolkit/
+
+# archives & packages
+archive/
+*.tgz
+
+# logs
+*.log
+npm-debug.log*
