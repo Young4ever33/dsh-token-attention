@@ -1,0 +1,13 @@
+{
+  "name": "dsh-token-attention",
+  "owner": "Young4ever33",
+  "url": "https://github.com/Young4ever33/dsh-token-attention",
+  "category": "dev",
+  "description": {
+    "en": "Token attention management panel: per-task/day/week/month token usage and cost tracking (input hit/miss, output, reasoning), peak/off-peak DeepSeek pricing, task-type recognition, and advice on when to switch sessions, write a hand-off, or compact context.",
+    "zh": "Token 注意力管理面板：按任务/日/周/月记录 token 消耗与费用（命中/未命中/输出/推理四桶），支持 DeepSeek 峰谷计价，任务类型识别，并给出换对话/写 hand-off/压缩上下文的建议。"
+  },
+  "npm": "dsh-token-attention",
+  "install": "dsh plugin --profile web add dsh-token-attention",
+  "added": "2026-08-22"
+}
