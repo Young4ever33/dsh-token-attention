@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dsh-token-attention · 初步 PRD — Token 注意力管理面板</title>
+<style>
+:root{
+  --bg:#0b0e14; --panel:#131722; --panel2:#171c29; --border:#232936;
+  --text:#dbe2ee; --muted:#8b93a7; --accent:#22d3ee; --accent2:#818cf8;
+  --ok:#34d399; --warn:#fbbf24; --danger:#f87171; --code:#0f172a;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg); color:var(--text); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.7; font-size:15px;}
+.wrap{max-width:1180px; margin:0 auto; padding:0 24px 80px;}
+/* header */
+.hero{padding:48px 0 28px; border-bottom:1px solid var(--border); margin-bottom:32px;}
+.hero h1{font-size:30px; font-weight:700; letter-spacing:.5px;}
+.hero h1 .tag{display:inline-block; margin-left:10px; font-size:12px; font-weight:600; color:var(--accent); border:1px solid var(--accent); border-radius:20px; padding:2px 10px; vertical-align:middle;}
+.hero .sub{color:var(--muted); margin-top:10px; font-size:15px; max-width:820px;}
+.meta{display:flex; flex-wrap:wrap; gap:8px; margin-top:18px;}
+.meta span{font-size:12px; color:var(--muted); background:var(--panel); border:1px solid var(--border); padding:3px 10px; border-radius:6px;}
+/* nav */
+nav{position:sticky; top:0; z-index:50; background:rgba(11,14,20,.92); backdrop-filter:blur(6px); border-bottom:1px solid var(--border); padding:10px 0; margin-bottom:28px;}
+nav .inner{max-width:1180px; margin:0 auto; padding:0 24px; display:flex; flex-wrap:wrap; gap:6px 14px;}
+nav a{color:var(--muted); text-decoration:none; font-size:13px; white-space:nowrap;}
+nav a:hover{color:var(--accent);}
+/* sections */
+section{margin-bottom:44px;}
+section h2{font-size:21px; margin-bottom:16px; padding-left:12px; border-left:4px solid var(--accent);}
+section h3{font-size:16px; margin:20px 0 10px; color:var(--accent2);}
+p{margin:8px 0;}
+ul,ol{margin:8px 0 8px 22px;}
+li{margin:4px 0;}
+em{color:var(--accent); font-style:normal; font-weight:600;}
+.card{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin:14px 0;}
+.grid{display:grid; gap:14px;}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr));}
+.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));}
+table{width:100%; border-collapse:collapse; margin:12px 0; font-size:13.5px;}
+th,td{border:1px solid var(--border); padding:8px 10px; text-align:left;}
+th{background:var(--panel2); color:var(--accent); font-weight:600; white-space:nowrap;}
+tr:nth-child(even) td{background:rgba(255,255,255,.02);}
+code{background:var(--code); border:1px solid var(--border); padding:1px 6px; border-radius:4px; font-family:Consolas,"Courier New",monospace; font-size:13px;}
+pre{background:var(--code); border:1px solid var(--border); border-radius:8px; padding:14px 16px; overflow:auto; font-size:13px; margin:10px 0; line-height:1.55;}
+pre code{background:none; border:none; padding:0;}
+.badge{display:inline-block; font-size:11px; font-weight:600; padding:2px 9px; border-radius:20px; margin-right:6px;}
+.b-ok{background:rgba(52,211,153,.12); color:var(--ok); border:1px solid rgba(52,211,153,.4);}
+.b-warn{background:rgba(251,191,36,.12); color:var(--warn); border:1px solid rgba(251,191,36,.4);}
+.b-danger{background:rgba(248,113,113,.12); color:var(--danger); border:1px solid rgba(248,113,113,.4);}
+.b-info{background:rgba(34,211,238,.12); color:var(--accent); border:1px solid rgba(34,211,238,.4);}
+.b-purple{background:rgba(129,140,248,.12); color:var(--accent2); border:1px solid rgba(129,140,248,.4);}
+/* prototype */
+.demo{background:var(--panel2); border:1px solid var(--border); border-radius:14px; padding:20px; margin-top:8px;}
+.demo .dhead{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;}
+.demo .dhead .dot{width:10px; height:10px; border-radius:50%;}
+.demo .dtitle{font-weight:600; font-size:15px;}
+.kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px;}
+.kpi{background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px;}
+.kpi .k{font-size:11px; color:var(--muted);}
+.kpi .v{font-size:21px; font-weight:700; margin-top:2px;}
+.kpi .d{font-size:11px; color:var(--ok); margin-top:2px;}
+.kpi .d.bad{color:var(--danger);}
+.tabs{display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap;}
+.tab{border:1px solid var(--border); background:var(--panel); color:var(--muted); padding:6px 16px; border-radius:8px; cursor:pointer; font-size:13px;}
+.tab.on{background:var(--accent); color:#04121a; border-color:var(--accent); font-weight:600;}
+.tabview{display:none;}
+.tabview.on{display:block;}
+.adv{background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--warn); border-radius:8px; padding:12px 14px; margin:8px 0;}
+.adv.good{border-left-color:var(--ok);}
+.adv.bad{border-left-color:var(--danger);}
+.adv h5{font-size:13.5px; margin-bottom:4px;}
+.adv p{font-size:13px; color:var(--muted); margin:0;}
+.chartbar{display:flex; align-items:flex-end; gap:8px; height:120px; padding:10px 0;}
+.bar{flex:1; background:linear-gradient(180deg,var(--accent),#0e7490); border-radius:4px 4px 0 0; min-width:18px; position:relative;}
+.bar span{position:absolute; bottom:-20px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--muted); white-space:nowrap;}
+.bar.peak{background:linear-gradient(180deg,var(--danger),#7f1d1d);}
+.footer{margin-top:60px; padding-top:20px; border-top:1px solid var(--border); color:var(--muted); font-size:12.5px;}
+@media(max-width:720px){ .hero h1{font-size:23px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>dsh-token-attention <span class="tag">PRD · v0.2</span></h1>
+  <p class="sub">DSH 插件 · <b>Token 注意力管理面板</b> —— 管理上下文、任务、时间与费用的综合视图。不是省钱工具，而是<b>注意力管理</b>：让你知道 token 花在哪里、注意力是否失控、何时该换个对话或写 hand-off 文件。</p>
+  <div class="meta">
+    <span>状态：草案 v0.2 · 接口勘察完成 / M1 原型完成</span>
+    <span>日期：2026-08-22</span>
+    <span>作者：DSH 协作会话</span>
+    <span>形态：Cordis 插件（node 半区 + client 半区）</span>
+    <span>关联模型：deepseek-v4-flash / v4-pro</span>
+  </div>
+</header>
+
+<nav><div class="inner">
+  <a href="#overview">1 概述</a>
+  <a href="#background">2 背景</a>
+  <a href="#principles">3 设计原则</a>
+  <a href="#scenarios">4 用户场景</a>
+  <a href="#fr">5 功能需求</a>
+  <a href="#advice">6 建议引擎</a>
+  <a href="#prototype">7 面板原型</a>
+  <a href="#tech">8 技术方案</a>
+  <a href="#data">9 数据模型</a>
+  <a href="#milestones">10 里程碑</a>
+  <a href="#risks">11 风险</a>
+  <a href="#survey">12 接口勘察</a>
+  <a href="#m1">13 M1 设计</a>
+  <a href="#appendix">附录</a>
+</div></nav>
+
+<!-- 1 概述 -->
+<section id="overview">
+  <h2>1 · 概述与定位</h2>
+  <div class="card">
+    <p><b>一句话：</b>给 DeepSeek Harness 装一双"眼睛"，按 <em>任务 / 日 / 周 / 月</em> 记录每次对话的 token 消耗（输入命中 / 未命中 / 输出）与费用，识别任务类型，并结合 <b>DeepSeek 峰谷计价</b> 与 <b>DSH 上下文机制</b> 给出三类建议：<em>这个任务现在做合适吗？该不该换对话？该不该写 hand-off 文件？</em></p>
+    <p style="margin-top:10px;"><b>本产品不做什么（非目标）：</b></p>
+    <ul>
+      <li><b>不做自动节流/暂停</b>——不替用户砍请求、不强制高峰停工（那是 tou-scheduler 一类调度工具的事，本面板只呈现与建议）；</li>
+      <li><b>不做模型切换决策</b>——不自动降级到便宜模型；</li>
+      <li><b>不做计费替代品</b>——费用仅为估算视图，以官方账单为准。</li>
+    </ul>
+    <p style="margin-top:10px;"><b>本产品要做的：</b></p>
+    <ul>
+      <li><b>记录</b>：任务、会话、轮次、上下文长度、缓存命中、token 与费用——形成可回看的台账；</li>
+      <li><b>呈现</b>：任务 / 日 / 周 / 月 四个时间尺度的消耗与费用视图；</li>
+      <li><b>度量</b>：缓存命中率、上下文占用、会话健康度、注意力评分；</li>
+      <li><b>建议</b>：执行时机、换对话、写 hand-off 的规则化建议。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 2 背景 -->
+<section id="background">
+  <h2>2 · 背景：计价与缓存机制（设计依据）</h2>
+  <p>以下事实来自 DeepSeek 官方文档（2026-08-17 生效），是面板全部度量与建议的"物理基础"：</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>峰谷定价（时间维度）</h3>
+      <ul>
+        <li>高峰时段（<b>全价</b>）：北京时间 <em>9:00–12:00</em>、<em>14:00–18:00</em>；</li>
+        <li>空闲时段（<b>半价</b>）：其余时间；</li>
+        <li>含义：同一个任务，放在空闲时段跑，费用减半——这是"执行时机建议"的根源。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>上下文硬盘缓存（上下文维度）</h3>
+      <ul>
+        <li>默认开启、自动生效；</li>
+        <li>只有<b>完整匹配"缓存前缀单元"</b>才命中；命中价约为未命中的 <b>1/30</b>；</li>
+        <li>缓存 TTL 为数小时到数天；前缀一变（改动 system 提示、中间插入大段内容、换会话）即失效；</li>
+        <li>含义：<b>对话前缀的稳定性 = 真金白银</b>——这是"换对话/写 hand-off"建议的根源。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card">
+    <h3>deepseek-v4-flash 价格速查（元 / 百万 tokens）</h3>
+    <table>
+      <tr><th>计费项</th><th>空闲时段</th><th>高峰时段</th></tr>
+      <tr><td>输入 · 缓存命中</td><td>0.05</td><td>0.10</td></tr>
+      <tr><td>输入 · 缓存未命中</td><td>1.50</td><td>3.00</td></tr>
+      <tr><td>输出</td><td>4.50</td><td>9.00</td></tr>
+    </table>
+    <p style="font-size:13px; color:var(--muted);">要点：① 输出最贵（是缓存命中输入的 90 倍）；② 缓存命中比未命中便宜 30 倍；③ 高峰比空闲贵 2 倍。三个"杠杆"对应面板的三个度量维度。</p>
+  </div>
+</section>
+
+<!-- 3 设计原则 -->
+<section id="principles">
+  <h2>3 · 设计原则：注意力管理，而非节流</h2>
+  <div class="grid g2">
+    <div class="card"><h3>① 上下文即注意力</h3><p>对话上下文是模型的"工作记忆"，也是你的成本主体。面板把 <b>上下文占用率、缓存命中率、前缀稳定性</b> 作为"注意力健康度"指标，提示何时该收敛、换会话或交接。</p></div>
+    <div class="card"><h3>② 时间即成本</h3><p>峰谷计价让"何时做"有了真实价格。面板标注当前时段（高峰/空闲），并为任务估算"现在跑 vs 空闲时段跑"的差价，建议最优窗口。</p></div>
+    <div class="card"><h3>③ 记录为资产</h3><p>任务级台账不是账单，而是复盘材料与 hand-off 素材：任务花了多少 token、用了多久、中途换了几次会话，都一目了然。</p></div>
+    <div class="card"><h3>④ 建议不代决</h3><p>所有建议以"卡片"形式给出，附理由与数据依据；是否采纳由用户决定。面板永远不自动中断、不自动降级、不自动开新会话。</p></div>
+  </div>
+</section>
+
+<!-- 4 用户场景 -->
+<section id="scenarios">
+  <h2>4 · 用户场景</h2>
+  <div class="grid g3">
+    <div class="card"><h3>S1 · 深夜赶工</h3><p>用户在 22:00 启动一个长文档处理任务。面板提示：当前空闲时段，执行成本为高峰的一半，可放心交给 goal 自动续跑。</p></div>
+    <div class="card"><h3>S2 · 上午开工</h3><p>10:30 用户想跑一个耗时的代码库重构。面板提示：当前高峰时段，建议 12:00 后或晚上执行，预计节省约 50% 费用。</p></div>
+    <div class="card"><h3>S3 · 会话臃肿</h3><p>某对话已 60 轮、上下文占用 80%、缓存命中率跌到 30%。面板建议：开新会话，并把关键产出写入 hand-off 文件续接。</p></div>
+    <div class="card"><h3>S4 · 复盘周报</h3><p>周日晚查看本周面板：按任务类型汇总 token 与费用分布，发现 60% 消耗在反复调试上，据此调整下周工作方式。</p></div>
+    <div class="card"><h3>S5 · 交接任务</h3><p>一个跨多天的任务接近里程碑。面板提示：该写 hand-off 文件了，并一键生成模板（目标、进度、关键文件、下一步）。</p></div>
+    <div class="card"><h3>S6 · 缓存检查</h3><p>用户发现自己同一主题开了 5 个会话反复粘贴材料。面板显示各会话缓存命中率极低，建议合并到同一会话/使用 @文件 引用。</p></div>
+  </div>
+</section>
+
+<!-- 5 功能需求 -->
+<section id="fr">
+  <h2>5 · 功能需求（FR）</h2>
+
+  <h3>FR1 · 数据采集层（node 半区）</h3>
+  <div class="card">
+    <p>插件监听 DSH 运行期事件与数据，形成统一记录流：</p>
+    <table>
+      <tr><th>数据</th><th>来源</th><th>说明</th></tr>
+      <tr><td>会话 / 消息 / 轮次</td><td>DSH 对话事件</td><td>会话 id、标题、消息数、角色</td></tr>
+      <tr><td>token 用量</td><td>LLM usage 字段</td><td>prompt_cache_hit_tokens / prompt_cache_miss_tokens / completion_tokens</td></tr>
+      <tr><td>模型与参数</td><td>调用元数据</td><td>model、thinking 模式、reasoning_effort</td></tr>
+      <tr><td>任务归属</td><td>goal / 用户标注</td><td>goal id、任务类型标签、开始/结束时间</td></tr>
+      <tr><td>子代理</td><td>subagent 事件</td><td>子任务消耗独立记录，可归并到父任务</td></tr>
+    </table>
+    <p style="margin-top:8px;">落库位置：<code>data/token_records.db</code>（SQLite，事件驱动写入 + 定时聚合）。</p>
+  </div>
+
+  <h3>FR2 · 总览视图（任务 / 日 / 周 / 月）</h3>
+  <div class="card">
+    <p>四个时间尺度一键切换，每个尺度展示：</p>
+    <ul>
+      <li><b>消耗指标</b>：输入（命中/未命中）、输出、合计 tokens、估算费用；</li>
+      <li><b>质量指标</b>：缓存命中率、活跃会话数、任务数、goal 续跑轮数；</li>
+      <li><b>注意力评分</b>：0–100 综合分（见 FR5 建议引擎的评分规则）；</li>
+      <li><b>趋势图</b>：按小时的消耗柱状图，叠加<b>高峰时段底色标注</b>（一眼看出"哪段时间最烧钱"）。</li>
+    </ul>
+  </div>
+
+  <h3>FR3 · 对话级视图（上下文健康度）</h3>
+  <div class="card">
+    <p>每个会话一张卡：</p>
+    <ul>
+      <li>基本信息：标题、模型、创建时间、轮次、时长、是否 goal 驱动；</li>
+      <li><b>上下文占用</b>：当前上下文长度 / 模型上限（1M）的百分比条；</li>
+      <li><b>缓存命中率</b>：近 N 轮命中/未命中占比，标注下降趋势；</li>
+      <li><b>前缀稳定性</b>：早期消息被修改/插入次数（近似 = 命中率突变点）；</li>
+      <li>健康状态徽章：<span class="badge b-ok">健康</span><span class="badge b-warn">注意</span><span class="badge b-danger">建议换会话</span></li>
+    </ul>
+  </div>
+
+  <h3>FR4 · 任务视图（类型识别 + 台账）</h3>
+  <div class="card">
+    <p>任务可自动识别（按目标文本/文件类型关键词）或用户手动标注类型：</p>
+    <table>
+      <tr><th>任务类型</th><th>典型特征</th><th>建议倾向</th></tr>
+      <tr><td>编码 / 重构</td><td>高工具调用、多轮调试、长上下文</td><td>空闲时段；子代理隔离；里程碑写 hand-off</td></tr>
+      <tr><td>写作 / 翻译</td><td>输出占比高、上下文相对短</td><td>可随时；注意输出成本</td></tr>
+      <tr><td>调研 / 检索</td><td>大量 web_search、文件读取</td><td>输入大，善用缓存前缀；批量放空闲</td></tr>
+      <tr><td>批处理 / 转换</td><td>headless、goal 连续轮次</td><td>优先空闲时段；建议固定会话连续跑</td></tr>
+      <tr><td>问答 / 咨询</td><td>轮次短、上下文小</td><td>随时，成本可忽略</td></tr>
+    </table>
+    <p style="margin-top:8px;">台账支持按任务查看明细与导出（Markdown/CSV），供复盘与交接。</p>
+  </div>
+
+  <h3>FR5 · 费用视图</h3>
+  <div class="card">
+    <ul>
+      <li>按 任务 / 日 / 周 / 月 聚合的估算费用；</li>
+      <li><b>峰谷拆解</b>：高峰时段花费 vs 空闲时段花费，直观看到"错峰能省多少"；</li>
+      <li><b>杠杆拆解</b>：缓存命中 vs 未命中、输入 vs 输出 的构成占比——命中率低时一眼可见；</li>
+      <li>费用=token × 单价（按模型、按时段），<b>明确标注为估算</b>，非官方账单。</li>
+    </ul>
+  </div>
+
+  <h3>FR6 · 建议引擎（三类建议）</h3>
+  <div class="card">
+    <p>基于规则 + 简单评分，输出建议卡片（含理由与数据依据）：</p>
+    <ul>
+      <li><b>时间建议</b>：任务启动时评估——"现在高峰，建议 12:00 后执行，可省约 50% 费用" / "当前空闲，适合启动长任务"；</li>
+      <li><b>换对话建议</b>：上下文占用高 / 轮次多 / 命中率骤降时——"该换会话了，理由：…"；</li>
+      <li><b>hand-off 建议</b>：任务跨会话、跨天、接近里程碑时——"建议写 hand-off 文件"，并提供模板一键生成（写入工作区）。</li>
+    </ul>
+  </div>
+
+  <h3>FR7 · 设置</h3>
+  <div class="card">
+    <ul>
+      <li>单价表可配置（模型、缓存命中/未命中、输出、峰谷时段）——官方调价后无需改代码；</li>
+      <li>建议引擎阈值可调（上下文占用%、轮次、命中率下限）；</li>
+      <li>hand-off 模板目录可配置（默认写入会话工作区 <code>notes/</code>）。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 6 建议引擎 -->
+<section id="advice">
+  <h2>6 · 建议引擎规则（v0.1 草案）</h2>
+  <div class="card">
+    <h3>注意力评分（0–100）</h3>
+    <p>每会话 = 加权和：<b>缓存命中率</b>（40%）+ <b>上下文余量</b>（30%）+ <b>轮次效率</b>（20%，最近 10 轮平均输出/输入比）+ <b>前缀稳定</b>（10%）。低于阈值触发换会话建议。</p>
+  </div>
+  <div class="card">
+    <h3>触发规则表</h3>
+    <table>
+      <tr><th>条件</th><th>建议</th><th>等级</th></tr>
+      <tr><td>当前高峰 && 任务预估消耗 &gt; X tokens</td><td>推迟到空闲时段执行，附预计节省额</td><td><span class="badge b-warn">时间</span></td></tr>
+      <tr><td>当前空闲 && 任务为批处理/长输入</td><td>现在就启动，附"半价窗口剩余时长"</td><td><span class="badge b-ok">时间</span></td></tr>
+      <tr><td>上下文占用 &gt; 70% 或 轮次 &gt; 40 或 命中率 &lt; 40%</td><td>换新会话；如任务未完成，写 hand-off 续接</td><td><span class="badge b-danger">换对话</span></td></tr>
+      <tr><td>命中率近 10 轮持续下降</td><td>检查前缀是否被改动（编辑早期消息/插入大段内容），提示"稳定前缀"技巧</td><td><span class="badge b-warn">上下文</span></td></tr>
+      <tr><td>任务跨 2+ 会话 或 跨天 &amp;&amp; 接近里程碑</td><td>写 hand-off 文件（生成模板到工作区 notes/）</td><td><span class="badge b-purple">hand-off</span></td></tr>
+      <tr><td>同一主题在多个会话反复粘贴相同材料</td><td>合并到单一会话 + 使用 @文件 引用，提升缓存命中</td><td><span class="badge b-warn">上下文</span></td></tr>
+      <tr><td>输出 token 占比异常高（&gt; 40%）</td><td>建议让结果写入文件，对话只留摘要</td><td><span class="badge b-info">费用</span></td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h3>hand-off 模板（v0.1）</h3>
+    <pre><code># Hand-off: {任务名}
+- 目标：
+- 当前进度：
+- 关键文件/产出：
+- 已消耗（token/费用/会话数）：
+- 下一步：
+- 注意事项/坑：
+- 交接时间：
+</code></pre>
+  </div>
+</section>
+
+<!-- 7 原型 -->
+<section id="prototype">
+  <h2>7 · 面板原型示意（可交互）</h2>
+  <div class="demo">
+    <div class="dhead">
+      <span class="dot" style="background:#ff5f57;"></span><span class="dot" style="background:#febc2e;"></span><span class="dot" style="background:#28c840;"></span>
+      <span class="dtitle">dsh-token-attention · 面板</span>
+      <span class="badge b-warn">当前：高峰时段（10:30）</span>
+      <span class="badge b-info">deepseek-v4-flash</span>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="k">今日消耗</div><div class="v">1.24M</div><div class="d">tokens</div></div>
+      <div class="kpi"><div class="k">今日费用（估）</div><div class="v">¥4.18</div><div class="d bad">高峰占比 62%</div></div>
+      <div class="kpi"><div class="k">缓存命中率</div><div class="v">68%</div><div class="d">↑ 较昨日 +9%</div></div>
+      <div class="kpi"><div class="k">活跃会话</div><div class="v">6</div><div class="d">其中 2 个建议换会话</div></div>
+      <div class="kpi"><div class="k">注意力评分</div><div class="v">74</div><div class="d">健康 · 建议关注长会话</div></div>
+    </div>
+    <div class="tabs">
+      <div class="tab on" data-v="today">今日</div>
+      <div class="tab" data-v="week">本周</div>
+      <div class="tab" data-v="month">本月</div>
+      <div class="tab" data-v="tasks">任务</div>
+      <div class="tab" data-v="sessions">会话</div>
+    </div>
+    <div class="tabview on" id="tv-today">
+      <div class="chartbar">
+        <div class="bar" style="height:30%"><span>0时</span></div>
+        <div class="bar" style="height:18%"><span>3时</span></div>
+        <div class="bar" style="height:14%"><span>6时</span></div>
+        <div class="bar" style="height:22%"><span>9时</span></div>
+        <div class="bar peak" style="height:72%"><span>12时</span></div>
+        <div class="bar peak" style="height:64%"><span>15时</span></div>
+        <div class="bar" style="height:20%"><span>18时</span></div>
+        <div class="bar" style="height:45%"><span>21时</span></div>
+      </div>
+      <p style="font-size:12px; color:var(--muted);">▲ 红色柱 = 高峰时段（全价）· 蓝色柱 = 空闲时段（半价）——一眼看出消耗集中在高价时段。</p>
+      <div class="adv"><h5>⏰ 时间建议</h5><p>今天的高消耗集中在 12:00–16:00 高峰窗口；若把"批量转换"任务改到 18:00 后，预计可省约 ¥1.9。</p></div>
+      <div class="adv good"><h5>✓ 良好实践</h5><p>"财报调研"会话缓存命中率 92%，前缀稳定，继续保持 @文件 引用方式。</p></div>
+    </div>
+    <div class="tabview" id="tv-week">
+      <div class="adv bad"><h5>⚠ 换对话建议</h5><p>会话「NEO-Reader 打包收尾」已 52 轮、上下文占用 78%、命中率跌至 31%——建议开新会话，并写 hand-off 承接。</p></div>
+      <div class="adv"><h5>📊 周聚合</h5><p>本周共 14 个任务、31.8M tokens、估算 ¥96.5；其中编码类占 58%，批处理类占 22%。</p></div>
+      <div class="adv good"><h5>✓ 建议采纳记录</h5><p>3 条时间建议被采纳，实际节省约 ¥8.2（对比上周同时段）。</p></div>
+    </div>
+    <div class="tabview" id="tv-month">
+      <div class="adv"><h5>📅 月趋势</h5><p>本月日均消耗 1.1M tokens；19–22 日因连续调试出现峰值（2.3M/日），可回看对应任务复盘。</p></div>
+      <div class="adv"><h5>🧭 杠杆拆解</h5><p>全月费用构成：输出 46% · 输入未命中 38% · 输入命中 16% —— 提升缓存命中是下月最大优化杠杆。</p></div>
+    </div>
+    <div class="tabview" id="tv-tasks">
+      <table>
+        <tr><th>任务</th><th>类型</th><th>tokens</th><th>费用（估）</th><th>时段</th><th>建议</th></tr>
+        <tr><td>NEO-Reader 打包收尾</td><td>编码</td><td>8.4M</td><td>¥26.1</td><td>高峰 64%</td><td><span class="badge b-danger">换会话+hand-off</span></td></tr>
+        <tr><td>财报调研</td><td>调研</td><td>5.2M</td><td>¥12.8</td><td>空闲 88%</td><td><span class="badge b-ok">健康</span></td></tr>
+        <tr><td>批量格式转换</td><td>批处理</td><td>6.9M</td><td>¥19.5</td><td>高峰 71%</td><td><span class="badge b-warn">改空闲时段</span></td></tr>
+      </table>
+    </div>
+    <div class="tabview" id="tv-sessions">
+      <table>
+        <tr><th>会话</th><th>轮次</th><th>上下文</th><th>命中率</th><th>状态</th></tr>
+        <tr><td>财报调研</td><td>24</td><td>32%</td><td>92%</td><td><span class="badge b-ok">健康</span></td></tr>
+        <tr><td>NEO-Reader 打包</td><td>52</td><td>78%</td><td>31%</td><td><span class="badge b-danger">建议换会话</span></td></tr>
+        <tr><td>写作：插件 PRD</td><td>18</td><td>25%</td><td>85%</td><td><span class="badge b-ok">健康</span></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 8 技术方案 -->
+<section id="tech">
+  <h2>8 · 技术方案（草案）</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>结构</h3>
+      <pre><code>src/
+├── node/          # Cordis 节点半区
+│   ├── index.ts       # 插件入口（生命周期/配置）
+│   ├── collector.ts   # 事件监听 + usage 采集
+│   ├── store.ts       # SQLite 读写 + 聚合查询
+│   ├── advice.ts      # 建议引擎（规则/评分）
+│   └── api.ts         # /api/token-attention/* 路由
+├── client/        # 浏览器半区
+│   ├── index.ts       # 面板入口
+│   └── views/         # 总览/会话/任务/费用/建议
+└── shared/        # 常量(单价/时段) + 类型
+</code></pre>
+    </div>
+    <div class="card">
+      <h3>数据接入点（依赖 DSH 暴露的事件）</h3>
+      <ul>
+        <li>消息完成事件（携带 usage：hit/miss/completion）；</li>
+        <li>goal 启动/续跑/结束事件（任务归属）；</li>
+        <li>subagent 创建/完成事件（子任务记录）；</li>
+        <li>会话元数据（标题、模型、创建时间）。</li>
+      </ul>
+      <p style="margin-top:8px;">若部分事件未暴露，先以"轮询 DSH 会话 API + usage 字段"兜底，再逐步切事件驱动。</p>
+    </div>
+    <div class="card">
+      <h3>存储</h3>
+      <p>SQLite（better-sqlite3），表：<code>sessions / messages / tasks / task_events / daily_agg / advice_log</code>。明细入 <code>messages</code>，聚合由定时任务（每小时）写入 <code>daily_agg</code>，面板查询只走聚合表，保证轻量。</p>
+    </div>
+    <div class="card">
+      <h3>注册方式</h3>
+      <p>与工作区既有插件一致：<code>cordis.patch.yml</code> 追加 <code>- id: dsh-token-attention</code>；或 <code>dsh plugin --profile web add &lt;目录&gt;</code>。面板入口挂在 DSH Web 侧边栏。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 9 数据模型 -->
+<section id="data">
+  <h2>9 · 数据模型（v0.1）</h2>
+  <div class="card">
+    <table>
+      <tr><th>表</th><th>关键字段</th></tr>
+      <tr><td>sessions</td><td>id, title, model, created_at, goal_id?, status</td></tr>
+      <tr><td>messages</td><td>id, session_id, role, ts, input_hit, input_miss, output, cost_est, peak(bool)</td></tr>
+      <tr><td>tasks</td><td>id, name, type, session_ids, created_at, done_at, status</td></tr>
+      <tr><td>task_events</td><td>id, task_id, kind(goal/subagent/turn), ts, tokens, cost</td></tr>
+      <tr><td>daily_agg</td><td>day, model, peak(bool), input_hit, input_miss, output, cost, session_count</td></tr>
+      <tr><td>advice_log</td><td>id, ts, kind(time/session/handoff), level, reason, applied(bool)</td></tr>
+    </table>
+    <p style="margin-top:8px;">费用估算：<code>cost = hit×ph + miss×pm + out×po</code>，单价与峰谷时段从 <code>shared/pricing</code> 读取，可配置。</p>
+  </div>
+</section>
+
+<!-- 10 里程碑 -->
+<section id="milestones">
+  <h2>10 · 里程碑</h2>
+  <div class="card">
+    <table>
+      <tr><th>阶段</th><th>内容</th><th>验收</th></tr>
+      <tr><td>M1 · 数据地基</td><td>采集层 + SQLite + 聚合</td><td>能按会话/日正确记录 hit/miss/output 与费用</td></tr>
+      <tr><td>M2 · 面板</td><td>总览 / 会话 / 任务 / 费用 视图</td><td>任务·日·周·月切换可用，图表正确</td></tr>
+      <tr><td>M3 · 建议引擎</td><td>时间 / 换对话 / hand-off 规则 + 评分</td><td>三类建议命中预期场景，理由可追溯</td></tr>
+      <tr><td>M4 · 打磨</td><td>导出、模板、设置、官方调价自适应</td><td>单价可配置，导出可用</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 11 风险 -->
+<section id="risks">
+  <h2>11 · 风险与开放问题</h2>
+  <div class="card">
+    <table>
+      <tr><th>风险/问题</th><th>影响</th><th>对策</th></tr>
+      <tr><td>DSH 未暴露部分事件（goal 明细、usage）</td><td>采集不完整</td><td>✅ 已勘察确认（2026-08-23）：goal/change、usage(TokenUsage)、subagent/descriptor 全部暴露，见 §12；采集方式定为事件驱动 + 回填兜底</td></tr>
+      <tr><td>费用为估算，非官方账单</td><td>用户误解</td><td>界面显著标注"估算"；单价表可配置</td></tr>
+      <tr><td>缓存命中率依赖 API 返回字段</td><td>老版本接口可能缺字段</td><td>缺失时降级为"未知"，不影响其他功能</td></tr>
+      <tr><td>建议规则误报（如频繁催换会话）</td><td>打扰用户</td><td>阈值可调 + 同一会话同类建议去重/冷却</td></tr>
+      <tr><td>SQLite 写入压力（高频消息）</td><td>性能</td><td>批量写 + 聚合表；必要时降采样</td></tr>
+    </table>
+  </div>
+</section>
+
+
+<!-- 12 接口勘察 -->
+<section id="survey">
+  <h2>12 · DSH 接口勘察：M1 暴露面确认（2026-08-23）</h2>
+  <div class="card">
+    <p><b>结论：本 PRD 原风险"DSH 未暴露部分事件（goal 明细、usage）"不成立——暴露面完整。</b>DSH 是事件源会话日志架构（<code>dsh-session</code>）：每个会话是一条 append-only 事件日志，经 <code>session/event</code> 实时广播，且 <code>session.events</code> 可随时回放。FR1 所需四类数据全部有原生事件，<b>事件驱动即刻可用</b>，无需"先轮询后切事件"的渐进路线。</p>
+  </div>
+
+  <h3>12.1 事件系统总览</h3>
+  <div class="card">
+    <p>订阅方式（节点半区）：</p>
+    <pre><code>ctx.on('session/event', (session, event) => { /* 每次 append 回调 */ });</code></pre>
+    <table>
+      <tr><th>事件信封</th><th>说明</th></tr>
+      <tr><td><code>type / seq / time / data</code></td><td>类型 / 会话内连续序号（0 起）/ 毫秒时间戳 / 负载（按 type 解释）</td></tr>
+      <tr><td><code>surfaceOp?</code> / <code>sourceEventSeqs?</code></td><td>表面操作（append/replace）/ 源块序号（assistant/message 聚合自 chunks）</td></tr>
+      <tr><td><code>ignorable?: true</code></td><td>未知类型标记（新版本事件，可安全跳过）</td></tr>
+    </table>
+    <p>事件词汇表（<code>KNOWN_SESSION_EVENT_TYPES</code>，与采集相关者加粗）：<em>assistant/chunk</em> · <em>assistant/message</em> · <em>request/header</em> · <em>request/context</em> · <em>goal/change</em> · <em>subagent/descriptor</em> · <em>session/title</em> · <em>turn/start|end</em> · <em>step/start|end</em> · <em>user/message</em> · <em>tool/call|result</em> · <em>compaction/summary|prune|start|end</em> · <em>plan/mode</em> · <em>todo/write</em> · approval/* · command/run|done · llm/retry · schedule/change 等。</p>
+    <p>Session 对象 API：<code>session.id / header</code>（createdAt、cwd、parentSession、origin、delegationDepth、agentPreset）· <code>session.events</code>（回放）· <code>session.deriveMessages()</code> · <code>session.requestHeader()</code> · <code>session.requestContext()</code>。</p>
+  </div>
+
+  <h3>12.2 token 用量暴露面（usage）</h3>
+  <div class="card">
+    <p>DSH 规范化 <b>TokenUsage</b>（互斥桶，非 DeepSeek 原始字段）：</p>
+    <pre><code>interface TokenUsage {
+  inputTokens: number;       // 未命中输入（不含缓存命中）
+  outputTokens: number;      // 输出
+  cacheReadTokens?: number;  // 缓存命中输入
+  cacheWriteTokens?: number; // 缓存写入（DeepSeek 不报，恒缺省）
+  reasoningTokens?: number;  // 思考 token
+}</code></pre>
+    <p>DeepSeek 原始字段映射（<code>dsh-llm-deepseek mapUsage</code>）：<code>prompt_cache_hit_tokens → cacheReadTokens</code>；<code>prompt_tokens − cacheRead → inputTokens</code>；<code>completion_tokens → outputTokens</code>；<code>reasoning_tokens → reasoningTokens</code>。</p>
+    <table>
+      <tr><th>出现位置</th><th>说明</th></tr>
+      <tr><td><code>assistant/message</code>.data.<code>usage</code></td><td>每步完成/中断时的最终 usage（主采集点）</td></tr>
+      <tr><td><code>assistant/chunk</code>（chunk.type='usage'）</td><td>流中早期采样（可选，防请求失败丢数）</td></tr>
+      <tr><td><code>compaction/summary</code></td><td>压缩摘要 LLM 调用 usage + <code>shadowedTokenCount</code>（被替换前缀的影子价）</td></tr>
+    </table>
+    <p>注意：<code>assistant/message</code> 可能<b>零内容</b>（max-tokens 截断步只承载 usage）——surface 投影会跳过它，但 usage 仍要采。DSH 已内置 <code>ctx.tokenMeter</code> 服务与 <code>sessionProjections</code>（tokenUsage / contextPressure / contextBreakdown），M1 明细库与之并存、可交叉校验。</p>
+  </div>
+
+  <h3>12.3 goal 暴露面（任务归属）</h3>
+  <div class="card">
+    <p>会话事件 <code>goal/change</code>（<code>GoalChangeMeta</code>）：</p>
+    <pre><code>interface GoalSnapshotChangeMeta {
+  kind: 'goal/change'; version: 1;
+  operation: 'create' | 'edit' | 'pause' | 'resume' | 'complete' | 'blocked';
+  goal: { id, revision, objective, phase: 'active'|'paused'|'blocked'|'complete',
+          blockedReason?: { code, message }, maxGoalRounds };
+  roundsStarted: number;   // goal 续跑轮数！
+  createdAt: number; updatedAt: number;
+}</code></pre>
+    <p>另有 Cordis 作用域事件 <code>goal/changed</code>（<code>{ change }</code>）。<b>PRD 要的 goal 明细全有</b>：id、objective、phase、roundsStarted（续跑轮数）、maxGoalRounds、blockedReason。assistant 消息的 <code>message.source</code> 可为 <code>{ kind:'goal', goalId, revision, round }</code>——每条消息可精确归属到 goal 的某个 round（增强项）。读侧：HTTP goal API 仅变更；当前状态走会话投影 <code>projections['goal']</code>。</p>
+  </div>
+
+  <h3>12.4 subagent 暴露面</h3>
+  <div class="card">
+    <p>会话事件 <code>subagent/descriptor</code>（版本 2，子会话首轮追加）：<code>{ version:2, mode:'one-shot'|'continuable', provider, label?, agentProvider?, agentModel?, persona?, toolFilter? }</code>。</p>
+    <p>Cordis 生命周期事件 <code>subagent/start</code> / <code>subagent/end</code>：<code>{ runId, provider, id（子会话 id）, local, stopReason?, lastAssistantMessage? }</code>。</p>
+    <p>子会话也是 <code>Session</code>，<code>header.origin==='subagent'</code>、<code>header.parentSession</code> 指向父会话、<code>delegationDepth</code> 为委托深度——<b>父子关系无需额外维护</b>，token 归并 = 子会话 parentSession → 父会话。</p>
+  </div>
+
+  <h3>12.5 会话元数据暴露面</h3>
+  <div class="card">
+    <table>
+      <tr><th>数据</th><th>事件/字段</th><th>形状</th></tr>
+      <tr><td>标题</td><td><code>session/title</code></td><td><code>{ title, messageSeqs, source }</code></td></tr>
+      <tr><td>模型/参数</td><td><code>request/header</code></td><td><code>EpochHeader.config = { provider, model, reasoningEffort?, temperature?, maxTokens?, stop? }</code></td></tr>
+      <tr><td>上下文窗口</td><td><code>request/context</code></td><td><code>{ provider, model, contextWindow? }</code>（如 128000）</td></tr>
+      <tr><td>创建信息</td><td><code>session.header</code></td><td>createdAt / cwd / parentSession / agentPreset / delegationDepth</td></tr>
+      <tr><td>轮次/压缩</td><td><code>turn/start|end</code>、<code>compaction/summary|prune</code></td><td>turn 边界；<code>shadowedTokenCount</code>（被压缩前缀 token，命中率/前缀稳定性分析依据）</td></tr>
+    </table>
+  </div>
+
+  <h3>12.6 HTTP/RPC API 暴露面（轮询兜底与浏览器半区）</h3>
+  <div class="card">
+    <table>
+      <tr><th>API</th><th>用途</th><th>与采集的关系</th></tr>
+      <tr><td><code>session.list</code></td><td>会话列表</td><td>返回 SessionSummary（含 <code>projections</code>：tokenUsage/contextPressure/goal/title）</td></tr>
+      <tr><td><code>session.history</code></td><td>单会话事件历史</td><td><code>{ events, projections }</code>，beforeSeq/maxMessages 翻页——轮询兜底主通道</td></tr>
+      <tr><td><code>events</code></td><td>事件订阅/帧</td><td>浏览器半区可实时收 session/event 帧</td></tr>
+      <tr><td><code>goal.*</code></td><td>goal 变更</td><td>mutations only；读侧走 <code>projections['goal']</code></td></tr>
+      <tr><td><code>subagents</code> / <code>session.search</code></td><td>子代理查询 / 全文检索</td><td>台账搜索可复用</td></tr>
+    </table>
+  </div>
+
+  <h3>12.7 采集方式决策</h3>
+  <div class="card">
+    <pre><code>主路径  插件启动
+  │       ├─ 回填：遍历既有会话，按 last_seq 游标回放 session.events（catch-up）
+  │       └─ 订阅：ctx.on('session/event', ...) 实时增量
+  ▼
+运行期  事件驱动写入 SQLite（明细 messages/sessions/goals/subagents/compactions）
+  │       └─ 每事件：usage → messages；goal/change → goals；descriptor → subagents
+  ▼
+聚合    定时（每小时）聚合 daily_agg；面板查询只走聚合表
+兜底    ① HTTP session.history 翻页补数（插件重启漏窗）② projections 交叉校验</code></pre>
+    <table>
+      <tr><th>场景</th><th>兜底</th></tr>
+      <tr><td>插件晚于会话创建加载</td><td>启动回填 session.events（幂等：UNIQUE(session_id, seq) + last_seq 游标）</td></tr>
+      <tr><td>插件重启，期间有更新</td><td>按 last_seq 续采（事件流是日志，天然可续）</td></tr>
+      <tr><td>节点半区不可用、浏览器半区独立工作</td><td>session.history + events 订阅</td></tr>
+      <tr><td>usage 字段缺失（老版本/异常）</td><td>降级为"未知"（NULL），不阻塞其他功能</td></tr>
+    </table>
+    <p style="margin-top:8px;"><b>对 PRD 的修正点：</b>① usage 字段名改为规范化 TokenUsage（语义等价、跨 provider 通用）；② DeepSeek 不报 cacheWriteTokens，费用估算无需此桶；③ goal 明细不只 id——objective/phase/roundsStarted/maxGoalRounds 全部事件化；④ compaction 的 shadowedTokenCount 是前缀变更点，M1 至少记录该事件。</p>
+  </div>
+
+  <h3>12.8 源码定位（复核索引）</h3>
+  <div class="card">
+    <table>
+      <tr><th>内容</th><th>文件（@deepseek-ai/…）</th></tr>
+      <tr><td>事件词汇表 / 信封 / 订阅</td><td>dsh-session/lib/types/known-event-types.js、types/index.js</td></tr>
+      <tr><td>SessionEventMap 完整类型</td><td>dsh-cordis-host-runner/lib/typert.host.js</td></tr>
+      <tr><td>TokenUsage 接口</td><td>各包 typert.host.js（export interface TokenUsage）</td></tr>
+      <tr><td>DeepSeek usage 映射</td><td>dsh-llm-deepseek/lib/types/translate.js（mapUsage）</td></tr>
+      <tr><td>token 计量服务</td><td>dsh-token-meter/lib/index.js</td></tr>
+      <tr><td>goal/change + goal/changed</td><td>dsh-goal/lib/index.js</td></tr>
+      <tr><td>subagent/descriptor + start/end</td><td>dsh-subagent/lib/index.js</td></tr>
+      <tr><td>session.list/history / goal API</td><td>dsh-host-apiproxy/lib/types/api/*.schema.js</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 13 M1 设计 -->
+<section id="m1">
+  <h2>13 · PRD 细化：M1 数据采集层设计（v0.2 草案）</h2>
+  <div class="card">
+    <p>范围：细化 §5-FR1 / §8 技术方案 / §9 数据模型中 <b>M1（数据地基）</b> 部分；M2/M3/M4 不在本章。配套原型：<code>src/node/</code>（collector + store + pricing + demo）。</p>
+    <table>
+      <tr><th>项</th><th>内容</th></tr>
+      <tr><td>目标</td><td>采集层 + SQLite + 聚合：把 DSH 运行期事件沉淀为 token 台账</td></tr>
+      <tr><td>验收（引用 §10 M1）</td><td>能按会话 / 日正确记录 hit/miss/output 与费用（估算）</td></tr>
+      <tr><td>不覆盖</td><td>建议引擎（M3）、面板 UI（M2）、单价表热配置（M4，默认值内置于 shared/pricing.ts）</td></tr>
+    </table>
+  </div>
+
+  <h3>13.1 采集架构</h3>
+  <div class="card">
+    <pre><code>┌─ DSH（Cordis 宿主）──────────────────────────────────────────────┐
+│ ctx.on('session/event', (session, event) => …)  ← 实时增量（主路径） │
+│ 既有会话 events 回放（last_seq 游标）            ← 启动回填（catch-up）│
+│ HTTP: session.history / projections             ← 兜底（重启漏窗/浏览器半区）│
+└───────────────────────────────────────────────────────────────────┘
+                  │ collector.handle(session, event)（幂等游标）
+                  ▼
+        collector.ts（事件 → 记录）
+                  ▼
+        store.ts（node:sqlite）：messages / sessions / goals /
+        subagents / compactions / daily_agg
+                  ▼
+        增量累加 + 定时 rebuildAgg 校正 → daily_agg（面板只走聚合表）</code></pre>
+    <p>主路径：事件驱动（§12 已确认可用）；启动回填：按 <b>last_seq 游标</b>增量回放（游标存 sessions 表，幂等由 <code>UNIQUE(session_id, seq)</code> 保证）；兜底：session.history 翻页补数 + projections 交叉校验 + usage 缺失降级 NULL。</p>
+  </div>
+
+  <h3>13.2 事件 → 表映射</h3>
+  <div class="card">
+    <p><b>① assistant/message → messages（token 明细主入口）</b>：</p>
+    <table>
+      <tr><th>目标列</th><th>来源</th></tr>
+      <tr><td>session_id / seq / turn / step / ts</td><td>事件信封 + data</td></tr>
+      <tr><td>provider / model</td><td>message.source</td></tr>
+      <tr><td>peak</td><td>pricing.isPeak(ts)（高峰=1）</td></tr>
+      <tr><td>input_hit / input_miss / output / reasoning</td><td>usage.cacheReadTokens / inputTokens / outputTokens / reasoningTokens</td></tr>
+      <tr><td>cost_est</td><td>pricing.estimateCost(usage, ts, model)（元）</td></tr>
+      <tr><td>interrupted</td><td>data.interrupted</td></tr>
+    </table>
+    <p style="margin-top:6px;">规则：usage 缺失时记 NULL（不丢轮次存在性）；<b>零内容 assistant/message 仍要采</b>（max-tokens 截断步只承载 usage）；重复回放 UPDATE 同值（幂等）。</p>
+    <p style="margin-top:10px;"><b>② 会话元数据 → sessions</b>：request/header → provider/model/reasoning_effort；request/context → context_window；session/title → title；turn/start → turn_count；创建时 → created_at / origin / parent_session / delegation_depth / agent_preset（session.header）。</p>
+    <p style="margin-top:10px;"><b>③ goal/change → goals + sessions.goal_id</b>：id/revision/objective/phase/max_goal_rounds ← goal；rounds_started ← change.roundsStarted（续跑轮数）；blocked_reason ← goal.blockedReason；created/updated_at ← change。主键 <code>(id, revision)</code>——<b>每次变更一个 revision，天然保留 goal 变更历史</b>。operation=clear 只清关联。</p>
+    <p style="margin-top:10px;"><b>④ subagent/descriptor → subagents</b>：session_id（子会话）/ parent_session ← header.parentSession（父子关系无需额外维护）/ provider/mode/label ← descriptor / delegation_depth ← header / first_seen ← event.time。子会话 token 明细照常入 messages，任务归并 = parentSession → 父会话。</p>
+    <p style="margin-top:10px;"><b>⑤ compaction/summary|prune → compactions</b>：kind / shadowed_token_count ← shadowedTokenCount（被压缩前缀 token）/ shadowed_seq_count ← shadowedSeqs.length。M3 用作前缀稳定性与命中率归因。</p>
+    <p style="margin-top:10px;"><b>⑥ 暂不落库（M1 外，事件已暴露）</b>：tool/call|result、approval/*、plan/mode、todo/write、command/run|done、schedule/change、llm/retry——collector 默认分支忽略，后续扩展零侵入。</p>
+  </div>
+
+  <h3>13.3 表结构（SQLite DDL，与 src/node/store.ts 一致）</h3>
+  <div class="card">
+    <pre><code>CREATE TABLE sessions (
+  id TEXT PRIMARY KEY, title TEXT, provider TEXT, model TEXT,
+  reasoning_effort TEXT, context_window INTEGER, goal_id TEXT,
+  origin TEXT, parent_session TEXT, delegation_depth INTEGER, agent_preset TEXT,
+  created_at INTEGER, updated_at INTEGER,
+  last_seq INTEGER NOT NULL DEFAULT -1,        -- 幂等游标（断点续采）
+  turn_count INTEGER NOT NULL DEFAULT 0, last_activity INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL,
+  seq INTEGER NOT NULL, turn INTEGER NOT NULL, step INTEGER NOT NULL,
+  role TEXT NOT NULL, provider TEXT, model TEXT, peak INTEGER NOT NULL,
+  input_hit INTEGER, input_miss INTEGER, output INTEGER, reasoning INTEGER,
+  cost_est REAL, interrupted INTEGER NOT NULL DEFAULT 0, ts INTEGER NOT NULL,
+  UNIQUE(session_id, seq));
+CREATE INDEX idx_messages_session ON messages(session_id, seq);
+CREATE INDEX idx_messages_day ON messages(ts);
+CREATE TABLE goals (
+  id TEXT NOT NULL, revision INTEGER NOT NULL, objective TEXT NOT NULL,
+  phase TEXT NOT NULL, max_goal_rounds INTEGER NOT NULL,
+  rounds_started INTEGER NOT NULL, blocked_reason TEXT,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  PRIMARY KEY (id, revision));
+CREATE TABLE subagents (
+  session_id TEXT PRIMARY KEY, parent_session TEXT, provider TEXT,
+  mode TEXT, label TEXT, delegation_depth INTEGER, first_seen INTEGER NOT NULL);
+CREATE TABLE compactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, kind TEXT NOT NULL,
+  shadowed_token_count INTEGER NOT NULL, shadowed_seq_count INTEGER NOT NULL, ts INTEGER NOT NULL);
+CREATE TABLE daily_agg (
+  day TEXT NOT NULL, model TEXT, peak INTEGER NOT NULL,
+  input_hit INTEGER NOT NULL DEFAULT 0, input_miss INTEGER NOT NULL DEFAULT 0,
+  output INTEGER NOT NULL DEFAULT 0, cost REAL NOT NULL DEFAULT 0,
+  session_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, model, peak));</code></pre>
+    <p style="font-size:13px; color:var(--muted);">说明：PRD v0.1 的 <code>task_events</code> 表由 goals + subagents + messages 联合覆盖，M1 不单建；<code>advice_log</code> 属 M3。</p>
+  </div>
+
+  <h3>13.4 费用估算规则（M1 内嵌默认值）</h3>
+  <div class="card">
+    <pre><code>cost = (cacheRead × P_hit + inputMiss × P_miss + output × P_out) / 1e6   （元）
+P = 空闲价 × (高峰 ? 2 : 1)
+默认单价（元/百万 tokens，deepseek-v4-flash）：
+  P_hit = 0.05（空闲）/ 0.10（高峰）   P_miss = 1.5 / 3.0   P_out = 4.5 / 9.0
+峰谷判定：北京时间 09:00–12:00、14:00–18:00 为高峰；未知模型回退 flash 单价。</code></pre>
+    <p>费用一律标注"估算"（§11）；可配置化属 M4，默认值即 shared/pricing.ts 现值。</p>
+  </div>
+
+  <h3>13.5 聚合策略与 M2/M3 接口约定</h3>
+  <div class="card">
+    <table>
+      <tr><th>时机</th><th>动作</th></tr>
+      <tr><td>每条 assistant 消息</td><td>增量累加对应 (day, model, peak) 行四桶与 cost</td></tr>
+      <tr><td>每小时（定时）</td><td>rebuildAgg(今天) 全量重算校正（COUNT(DISTINCT session_id) 修正 session_count）</td></tr>
+      <tr><td>每日 03:00</td><td>重算昨日全量，归档前校正</td></tr>
+    </table>
+    <p style="margin-top:8px;"><b>数据接口（M2 面板）</b>：<code>store.queryDaily(day)</code> / <code>querySessions()</code> / <code>queryMessages(sessionId)</code> 已就绪，后续包一层 api.ts 暴露 <code>/api/token-attention/*</code>。<b>M3 输入</b>：messages（命中率、输出占比）、sessions（上下文占用）、goals（roundsStarted）、compactions（前缀稳定性）、subagents（归并成本）。<b>DCL</b>：TokenUsage / GoalChangeMeta / SessionEvent 类型集中在 src/shared/types.ts，随 DSH 版本升级在此同步。</p>
+  </div>
+
+  <h3>13.6 原型与验证</h3>
+  <div class="card">
+    <p><code>src/node/demo.ts</code> 演示并断言（全部通过）：事件→落库（usage 四桶、reasoning、费用、goal revision 历史、subagent 父会话归并、compaction、会话元数据）；<b>幂等</b>（重复回放不重复记账）；<b>峰谷</b>（同 usage 高峰费用 = 2 × 空闲）；<b>聚合</b>（增量累加 = 全量重算，session_count 去重正确）。</p>
+    <p>运行：<code>node src/node/demo.ts</code>（Node 24 直接跑 TS，node:sqlite 零依赖；产物 data/demo-token_records.db）。接入真实 DSH：注册 config/cordis.patch.yml。</p>
+  </div>
+
+  <h3>13.7 待办/开放项</h3>
+  <div class="card">
+    <ul>
+      <li>[ ] 接入真实 DSH 环境联调（注册 cordis.patch.yml，验证真实会话事件流）；</li>
+      <li>[ ] 单价表/时段可配置化（M4 计划，M1 内嵌默认值）；</li>
+      <li>[ ] api.ts 面板数据路由（M2 开工时）；</li>
+      <li>[ ] 评估 ctx.tokenMeter 投影与 daily_agg 交叉校验（可选增强）；</li>
+      <li>[ ] better-sqlite3 评估（node:sqlite 为实验性 API，正式版可替换，store 接口不变）。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 附录 -->
+<section id="appendix">
+  <h2>附录 · 关键事实速查</h2>
+  <div class="card">
+    <ul>
+      <li>峰谷：高峰 09:00–12:00 / 14:00–18:00（北京时间，全价）；其余空闲（半价）。官方定价页：<code>api-docs.deepseek.com/zh-cn/quick_start/pricing/</code></li>
+      <li>缓存：默认开启；完整前缀匹配才命中；命中价≈未命中 1/30；TTL 数小时–数天。官方文档：<code>api-docs.deepseek.com/zh-cn/guides/kv_cache/</code></li>
+      <li>v4-flash 空闲价：输入命中 0.05 / 未命中 1.5 / 输出 4.5（元/百万 tokens）；高峰翻倍。</li>
+      <li>输出最贵 → 少贴回对话，多写文件；命中便宜 → 前缀稳定 + @引用；时段半价 → 重活放空闲。</li>
+      <li>本插件关联：<a href="../README.md" style="color:var(--accent);">README.md</a> · <a href="../tasks/backlog.md" style="color:var(--accent);">tasks/backlog.md</a></li>
+    </ul>
+  </div>
+</section>
+
+<div class="footer">
+  dsh-token-attention · PRD v0.2（整合接口勘察 §12 与 M1 采集层设计 §13）· 更新于 2026-08-23 · 数据与定价依据 DeepSeek 官方文档（2026-08-17 生效的峰谷计价）
+</div>
+
+</div>
+<script>
+(function(){
+  var tabs = document.querySelectorAll('.tab');
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener('click', function(){
+      var v = this.getAttribute('data-v');
+      for (var j = 0; j < tabs.length; j++) tabs[j].classList.remove('on');
+      this.classList.add('on');
+      var views = document.querySelectorAll('.tabview');
+      for (var k = 0; k < views.length; k++) views[k].classList.remove('on');
+      var tv = document.getElementById('tv-' + v);
+      if (tv) tv.classList.add('on');
+    });
+  }
+})();
+</script>
+</body>
+</html>
