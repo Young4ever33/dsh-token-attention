@@ -1,0 +1,12 @@
+# dsh-token-attention bundle patch
+#
+# 经 bundle 机制挂载（web profile package.json 的 dsh.profile.bundles + link 依赖）。
+# profile boot 会合并本 patch：insert 插件行到 cordis 加载树。
+- insert:
+    - id: token-attention
+      name: dsh-token-attention
+      config:
+        # 数据落在 DSH 数据目录（DSH_HOME/token-attention/token_records.db），
+        # 不污染项目工作区；可用 !!js dshHomePath(...) 表达式。
+        dbPath: !!js dshHomePath('token-attention/token_records.db')
+        aggIntervalMs: 3600000

@@ -1,0 +1,9 @@
+# cordis.patch.yml — 注册 dsh-token-attention 插件
+# 用法：在 DSH profile 的 cordis.patch.yml 中追加以下行：
+plugins:
+  - id: dsh-token-attention
+    # path: <本插件目录绝对路径>   # 本地目录方式（开发期）
+    # package: dsh-token-attention # 或发布为 npm 包后按包名
+    # config:
+    #   dbPath: data/token_records.db
+    #   aggIntervalMs: 3600000
