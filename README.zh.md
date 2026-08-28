@@ -22,23 +22,23 @@
 
 **总览** — 今日消耗 / 费用 / 命中率 / 注意力评分 / 模型构成 / 建议卡 / 趋势
 
-<img src="docs/screenshots/overview.png" alt="总览" width="760">
+<img src="docs/screenshots/1-overview.png" alt="总览" width="760">
 
 **会话卡** — 单会话模型拆解与注意力指标
 
-<img src="docs/screenshots/session.png" alt="会话卡" width="760">
+<img src="docs/screenshots/2-session.png" alt="会话卡" width="760">
 
 **任务视图** — 任务台账，支持 Markdown / CSV 导出
 
-<img src="docs/screenshots/tasks.png" alt="任务" width="760">
+<img src="docs/screenshots/3-tasks.png" alt="任务" width="760">
 
 **费用视图** — 峰谷拆解、费用杠杆拆解、模型对比
 
-<img src="docs/screenshots/cost.png" alt="费用" width="760">
+<img src="docs/screenshots/4-cost.png" alt="费用" width="760">
 
 **设置视图** — 单价表、峰谷时段、建议阈值
 
-<img src="docs/screenshots/settings.png" alt="设置" width="760">
+<img src="docs/screenshots/5-settings.png" alt="设置" width="760">
 
 ## 安装
 

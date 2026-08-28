@@ -22,23 +22,23 @@ It is not a money-saving tool: it never throttles or cancels requests. It presen
 
 **Overview** — today's usage, cost, hit rate, attention score, model mix, advice card, and trend
 
-<img src="docs/screenshots/overview.png" alt="Overview" width="760">
+<img src="docs/screenshots/1-overview.png" alt="Overview" width="760">
 
 **Session card** — per-session model breakdown and attention metrics
 
-<img src="docs/screenshots/session.png" alt="Session card" width="760">
+<img src="docs/screenshots/2-session.png" alt="Session card" width="760">
 
 **Tasks** — task ledger with Markdown / CSV export
 
-<img src="docs/screenshots/tasks.png" alt="Tasks" width="760">
+<img src="docs/screenshots/3-tasks.png" alt="Tasks" width="760">
 
 **Cost** — peak split, cost leverage breakdown, and model comparison
 
-<img src="docs/screenshots/cost.png" alt="Cost" width="760">
+<img src="docs/screenshots/4-cost.png" alt="Cost" width="760">
 
 **Settings** — pricing table, peak hours, and advice thresholds
 
-<img src="docs/screenshots/settings.png" alt="Settings" width="760">
+<img src="docs/screenshots/5-settings.png" alt="Settings" width="760">
 
 ## Install
 
