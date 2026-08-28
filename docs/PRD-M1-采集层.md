@@ -3,7 +3,7 @@
 # PRD 细化 — M1 数据采集层设计（v0.2 草案）
 
 > 基于：docs/PRD.html（初步 PRD v0.1）· docs/dsh-interface-survey.md（接口勘察报告）
-> 状态：草案 · 2026-08-23 · 配套原型：`src/node/`（collector + store + pricing + demo）
+> 状态：草案 · 2026-08-23 · 配套原型：`src/node/`（collector + store + pricing + selftest）
 > 范围：仅细化 PRD §5-FR1 / §8 技术方案 / §9 数据模型 中 **M1（数据地基）** 部分；M2/M3/M4 不在本文。
 
 ---
@@ -243,14 +243,14 @@ P = 空闲价 × (高峰 ? 2 : 1)
 
 ## 9 · 原型与验证
 
-`src/node/demo.ts` 演示并断言（全部通过）：
+`src/node/selftest.ts` 自测并断言（全部通过）：
 
 - 事件→落库：usage 四桶、reasoning、费用、goal（revision 历史）、subagent（父会话归并）、compaction、会话元数据；
 - **幂等**：重复回放不重复记账（UNIQUE(session_id, seq)）；
 - **峰谷**：同一 usage 高峰费用 = 2 × 空闲；
 - **聚合**：增量累加 = 全量重算（rebuildAgg 校正后不变），session_count 去重正确（高峰 1 会话 / 空闲 2 会话）。
 
-运行：`node src/node/demo.ts`（Node 24 直接跑 TS，node:sqlite 零依赖；产物 `data/demo-token_records.db`）。
+运行：`node src/node/selftest.ts`（Node 24 直接跑 TS，node:sqlite 零依赖；产物 `data/selftest-token_records.db`）。
 
 ## 10 · 待办/开放项
 

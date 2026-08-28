@@ -12,6 +12,7 @@
 import { openStore, dayOf } from './store.ts';
 import { createCollector } from './collector.ts';
 import { createPanelApi } from './api.ts';
+import { createProjectionsReader, type ProjectionsReader } from './projections.ts';
 
 export const name = 'dsh-token-attention';
 export const inject = ['webServer', 'sessions'];
@@ -44,7 +45,27 @@ export function apply(ctx: any, config: TokenAttentionConfig = {}): void {
     // 设置损坏时回退默认，不阻塞启动
   }
   const collector = createCollector({ store, log });
-  const api = createPanelApi({ store, log });
+
+  // 官方投影适配层（可选借用）：base 层挂载 session-projection + token-meter + session-stats
+  // 时启用，会话卡的「上下文占用 / 会话统计」读官方口径；未挂载（如 headless 装配）时
+  // projectionReader 保持 null，API 回退到自有计算。
+  let projectionReader: ProjectionsReader | null = null;
+  ctx.inject(['sessionProjections', 'sessions'], (projectionCtx: any) => {
+    projectionReader = createProjectionsReader({
+      sessions: projectionCtx.sessions,
+      sessionProjections: projectionCtx.sessionProjections,
+    });
+    log('official projections adapter active (contextPressure / sessionStats)');
+  });
+
+  const api = createPanelApi({
+    store,
+    log,
+    getProjections: () => projectionReader,
+    // 归档状态：读 workspaceRegistry（DSH 归档=删除），服务缺失时返回空集（全部视为未归档）。
+    getArchivedSessionIds: () =>
+      new Set((ctx.get?.('workspaceRegistry') as { archivedSessionIds?: string[] } | undefined)?.archivedSessionIds ?? []),
+  });
 
   log(`store: ${dbPath}`);
 

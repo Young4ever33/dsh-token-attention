@@ -80,6 +80,10 @@ window.__ModuleLoader__.load({
       '.dta-b-muted{background:rgba(139,147,167,.18);color:var(--dsw-alias-label-tertiary)}',
       '.dta-b-info{background:rgba(76,141,255,.15);color:#4c8dff}',
       '.dta-b-purple{background:rgba(176,107,255,.15);color:#b06bff}',
+      '.dta-fold{display:block;width:100%;text-align:left;border:1px dashed var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-tertiary);font-size:12px;padding:6px 10px;border-radius:8px;cursor:pointer;margin-top:2px}',
+      '.dta-fold:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l1)}',
+      '.dta-fold .n{color:var(--dsw-alias-label-secondary);font-weight:600;font-variant-numeric:tabular-nums}',
+      '.dta-dim{opacity:.45;filter:grayscale(.4)}',
       '.dta-loading{color:var(--dsw-alias-label-tertiary);font-size:13px;padding:20px 0}',
       '.dta-empty{color:var(--dsw-alias-label-tertiary);font-size:12.5px;padding:6px 0}',
       '.dta-head{font-size:12px;color:var(--dsw-alias-label-tertiary);display:flex;align-items:center;gap:8px}',
@@ -99,6 +103,8 @@ window.__ModuleLoader__.load({
     const fmtCost = (n) => (n == null ? '-' : '¥' + Number(n).toFixed(3));
     const fmtPct = (n, d = 1) => (n == null ? '-' : Number(n).toFixed(d) + '%');
     const fmtTime = (ts) => { if (!ts) return '-'; const d = new Date(ts); const pad = (x) => String(x).padStart(2, '0'); return d.getMonth() + 1 + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+    // 官方 sessionStats 时长（ms）→ 紧凑文案：45.2s / 2m42s（与内置统计条同风格）
+    const fmtDur = (ms) => { if (ms == null) return '-'; if (ms < 1000) return Math.round(ms) + 'ms'; const s = ms / 1000; if (s < 60) return (Math.round(s * 10) / 10) + 's'; const m = Math.floor(s / 60); const r = Math.round(s % 60); return m + 'm' + (r > 0 ? r + 's' : ''); };
     const SCOPE_LABELS = { day: '今日', week: '本周', month: '本月' };
     const VIEW_LABELS = { overview: '总览', sessions: '会话', tasks: '任务', cost: '费用', settings: '设置' };
     // 模型颜色：flash/pro 保持品牌色，其余模型按名字稳定映射到调色板（不再统称"其他"）
@@ -251,6 +257,10 @@ window.__ModuleLoader__.load({
       const [detail, setDetail] = useState({});
       // 任务卡折叠（轻量化）
       const [showModels, setShowModels] = useState({});
+      // 已采纳建议 / 已完成任务：默认折叠为灰色摘要行；已归档/子代理会话默认隐藏但可展开，保持面板简洁
+      const [showAdoptedAdv, setShowAdoptedAdv] = useState(false);
+      const [showDoneTasks, setShowDoneTasks] = useState(false);
+      const [showHiddenSessions, setShowHiddenSessions] = useState(false);
       const [detailLoading, setDetailLoading] = useState({});
       // 设置视图
       const [settings, setSettings] = useState(null);
@@ -346,12 +356,22 @@ window.__ModuleLoader__.load({
           setAdvice(a);
         } catch (e) { /* 忽略 */ }
       };
-      const adviceCards = advice && advice.cards ? h('div', { className: 'dta-advs' },
-        advice.cards.map((c) => h('div', { key: c.id, className: 'dta-adv ' + c.level },
-          h('div', { className: 't' }, h('span', null, ADV_ICONS[c.kind] || '💡'), ' ', c.title || ADV_TITLES[c.kind] || c.kind),
-          h('div', { className: 'b' }, c.body),
-          adoptedSet.has(c.id) ? h('span', { className: 'dta-badge dta-b-ok', style: { marginTop: 6 } }, '✓ 已采纳') : h('button', { className: 'dta-link', style: { marginTop: 6 }, onClick: () => adoptAdvice(c.id), type: 'button' }, '采纳'),
-        )),
+      const advList = (advice && advice.cards) || [];
+      const advPending = advList.filter((c) => !adoptedSet.has(c.id));
+      const advAdopted = advList.filter((c) => adoptedSet.has(c.id));
+      const renderAdvCard = (c) => h('div', { key: c.id, className: 'dta-adv ' + c.level + (adoptedSet.has(c.id) ? ' dta-dim' : '') },
+        h('div', { className: 't' }, h('span', null, ADV_ICONS[c.kind] || '💡'), ' ', c.title || ADV_TITLES[c.kind] || c.kind),
+        h('div', { className: 'b' }, c.body),
+        adoptedSet.has(c.id) ? h('span', { className: 'dta-badge dta-b-ok', style: { marginTop: 6 } }, '✓ 已采纳') : h('button', { className: 'dta-link', style: { marginTop: 6 }, onClick: () => adoptAdvice(c.id), type: 'button' }, '采纳'),
+      );
+      const adviceCards = advPending.length > 0 || advAdopted.length > 0 ? h('div', { className: 'dta-advs' },
+        advPending.map(renderAdvCard),
+        advAdopted.length > 0 ? h('button', { className: 'dta-fold', type: 'button', onClick: () => setShowAdoptedAdv((v) => !v) },
+          h('span', null, showAdoptedAdv ? '▾' : '▸', ' 已采纳 '),
+          h('span', { className: 'n' }, advAdopted.length),
+          h('span', null, ' 条', showAdoptedAdv ? ' · 收起' : ' · 展开'),
+        ) : null,
+        showAdoptedAdv ? advAdopted.map(renderAdvCard) : null,
       ) : null;
 
       let body = null;
@@ -370,7 +390,7 @@ window.__ModuleLoader__.load({
             h('div', { style: { marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 } }, summary.models.map((m) => h('div', { key: m.model, style: { display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 } }, h('i', { style: { width: 9, height: 9, borderRadius: 2, background: modelColorHex(m.short), flexShrink: 0 } }), h('span', { style: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600 } }, m.short), h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, fmtCost(m.cost) + ' · ' + m.share + '%')))),
           ) : null,
           adviceCards ? h('div', { className: 'dta-section' },
-            h('h4', null, '建议' + (adoptedSet.size > 0 ? ' · 已采纳 ' + adoptedSet.size + ' 条' : '')),
+            h('h4', null, '建议'),
             adviceCards,
           ) : null,
           h('div', { className: 'dta-section' },
@@ -386,9 +406,13 @@ window.__ModuleLoader__.load({
         );
       } else if (view === 'sessions') {
         const list = sessions && sessions.items ? sessions.items : [];
-        body = h('div', { className: 'dta-panel' },
-          list.length === 0 ? h('div', { className: 'dta-empty' }, '暂无会话记录') : h('div', { className: 'dta-cards' },
-            list.map((s) => h('div', { className: 'dta-card', key: s.id },
+        // 默认只展示主会话（与 DSH 自带会话列表口径一致）：归档 / 子代理会话折叠在
+        // 「已隐藏」摘要行下，点击可展开查看（灰色显示）。
+        const activeSessions = list.filter((s) => !s.archived && !s.isSubagent);
+        const hiddenSessions = list.filter((s) => s.archived || s.isSubagent);
+        const archivedCount = list.filter((s) => s.archived).length;
+        const subagentCount = list.filter((s) => !s.archived && s.isSubagent).length;
+        const renderSessionCard = (s) => h('div', { className: 'dta-card' + (s.archived || s.isSubagent ? ' dta-dim' : ''), key: s.id },
               h('div', { className: 'head' },
                 h('span', { className: 'title' }, s.title),
                 s.goalType ? typeBadge(s.goalType) : null,
@@ -407,6 +431,10 @@ window.__ModuleLoader__.load({
                 h('span', null, '上下文 ', h('b', null, fmtPct(s.contextUsedPct))),
                 s.unitCost != null ? h('span', null, '¥/M输出 ', h('b', null, s.unitCost)) : null,
                 s.compactionCount > 0 ? h('span', null, '压缩 ', h('b', null, s.compactionCount), ' 次') : null,
+                // 官方 sessionStats（DSH 内置统计条同源）：步数 / LLM / 工具时长
+                s.steps != null ? h('span', null, '步 ', h('b', null, s.steps)) : null,
+                s.llmMs != null ? h('span', null, 'LLM ', h('b', null, fmtDur(s.llmMs))) : null,
+                s.toolMs != null && s.toolMs > 0 ? h('span', null, '工具 ', h('b', null, fmtDur(s.toolMs))) : null,
                 h('span', null, '最后 ', fmtTime(s.lastActivity)),
               ),
               s.contextUsedPct != null ? h('div', { className: 'dta-hbar' }, h('i', { style: { width: Math.min(100, s.contextUsedPct) + '%', background: s.contextUsedPct > 70 ? '#f87171' : s.contextUsedPct > 50 ? '#fbbf24' : '#34d399' } })) : null,
@@ -436,19 +464,23 @@ window.__ModuleLoader__.load({
                   ))),
                 )),
               ) : null,
-            )),
+            );
+        body = h('div', { className: 'dta-panel' },
+          list.length === 0 ? h('div', { className: 'dta-empty' }, '暂无会话记录') : h('div', { className: 'dta-cards' },
+            activeSessions.map(renderSessionCard),
+            hiddenSessions.length > 0 ? h('button', { className: 'dta-fold', type: 'button', onClick: () => setShowHiddenSessions((v) => !v) },
+              h('span', null, showHiddenSessions ? '▾' : '▸', ' 已隐藏 '),
+              h('span', { className: 'n' }, hiddenSessions.length),
+              h('span', null, ' 个会话（归档 ' + archivedCount + ' · 子代理 ' + subagentCount + '）', showHiddenSessions ? ' · 收起' : ' · 展开'),
+            ) : null,
+            showHiddenSessions ? hiddenSessions.map(renderSessionCard) : null,
           ),
         );
       } else if (view === 'tasks') {
         const list = tasks && tasks.items ? tasks.items : [];
-        body = h('div', { className: 'dta-panel' },
-          h('div', { className: 'dta-toolbar' },
-            h('span', { className: 'dta-empty' }, '共 ' + list.length + ' 个任务'),
-            h('button', { className: 'dta-refresh', onClick: () => exportTasksMd(list), type: 'button' }, '导出 Markdown'),
-            h('button', { className: 'dta-refresh', onClick: () => exportTasksCsv(list), type: 'button' }, '导出 CSV'),
-          ),
-          list.length === 0 ? h('div', { className: 'dta-empty' }, '暂无 goal 任务') : h('div', { className: 'dta-cards' },
-            list.map((t) => h('div', { className: 'dta-card', key: t.id + '@' + t.revision },
+        const activeTasks = list.filter((t) => t.phase !== 'complete');
+        const doneTasks = list.filter((t) => t.phase === 'complete');
+        const renderTaskCard = (t) => h('div', { className: 'dta-card' + (t.phase === 'complete' ? ' dta-dim' : ''), key: t.id + '@' + t.revision },
               h('div', { className: 'head' },
                 typeBadge(t.type),
                 phaseBadge(t.phase),
@@ -458,15 +490,11 @@ window.__ModuleLoader__.load({
               h('div', { className: 'meta' },
                 h('span', null, 'tokens ', h('b', null, fmtTokens(t.tokens))),
                 h('span', null, '费用 ', h('b', null, fmtCost(t.cost))),
-                h('span', null, '会话 ', h('b', null, t.sessionCount)),
                 h('span', null, '轮次 ', h('b', null, t.roundsStarted + ' / ' + t.maxGoalRounds)),
               ),
-              h('div', { className: 'sub' },
-                h('span', null, '更新 ', fmtTime(t.updatedAt)),
-                t.typeHint ? h('span', null, '建议：' + t.typeHint) : null,
-              ),
+              t.typeHint ? h('div', { className: 'sub' }, h('span', null, '建议：', t.typeHint)) : null,
               h('button', { className: 'dta-collapse', onClick: () => setShowModels((m) => ({ ...m, [t.id]: !m[t.id] })), type: 'button' },
-                (showModels[t.id] ? '收起' : '展开') + ' 模型拆解' + (t.models && t.models.length ? '（' + t.models.length + '）' : '') + (t.subagents && t.subagents.length ? ' · 子代理' + t.subagents.length : ''),
+                (showModels[t.id] ? '▾' : '▸') + ' 模型拆解' + (t.models && t.models.length ? '（' + t.models.length + '）' : '') + (t.subagents && t.subagents.length ? ' · 子代理 ' + t.subagents.length : ''),
               ),
               showModels[t.id] ? h('div', { className: 'models' },
                 t.models && t.models.length > 0 ? h('div', { className: 'dta-table-wrap', style: { marginTop: 6 } }, h('table', { className: 'dta-table' },
@@ -489,7 +517,21 @@ window.__ModuleLoader__.load({
                   ))),
                 )) : null,
               ) : null,
-            )),
+            );
+        body = h('div', { className: 'dta-panel' },
+          h('div', { className: 'dta-toolbar' },
+            h('span', { className: 'dta-empty' }, '共 ' + list.length + ' 个任务'),
+            h('button', { className: 'dta-refresh', onClick: () => exportTasksMd(list), type: 'button' }, '导出 Markdown'),
+            h('button', { className: 'dta-refresh', onClick: () => exportTasksCsv(list), type: 'button' }, '导出 CSV'),
+          ),
+          list.length === 0 ? h('div', { className: 'dta-empty' }, '暂无 goal 任务') : h('div', { className: 'dta-cards' },
+            activeTasks.map(renderTaskCard),
+            doneTasks.length > 0 ? h('button', { className: 'dta-fold', type: 'button', onClick: () => setShowDoneTasks((v) => !v) },
+              h('span', null, showDoneTasks ? '▾' : '▸', ' 已完成 '),
+              h('span', { className: 'n' }, doneTasks.length),
+              h('span', null, ' 项', showDoneTasks ? ' · 收起' : ' · 展开'),
+            ) : null,
+            showDoneTasks ? doneTasks.map(renderTaskCard) : null,
           ),
         );
       } else if (view === 'cost') {

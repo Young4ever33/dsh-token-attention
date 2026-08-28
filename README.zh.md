@@ -75,6 +75,7 @@ curl http://127.0.0.1:<端口>/token-attention/api/health   # → {"ok":true,...
 
 - **采集**：node 半区订阅 DSH 的 `session/event` 事件流（usage / goal / subagent / compaction / turn），归一化后写入 SQLite；启动时用 `last_seq` 游标增量回放既有会话（幂等）。
 - **聚合**：每小时增量聚合到 `daily_agg`，每日全量重算校正。
+- **官方投影适配（可选借用）**：base 层挂载 `session-projection` + `token-meter` + `session-stats` 时，会话卡的「上下文占用」优先读 `contextPressure.projectedTokens`（对压缩即时响应、容量取官方值），「轮次 / 步数 / LLM / 工具 / 解码」统计优先读 `sessionStats`（与 DSH 内置统计条同源）；未挂载时自动回退到自有计算，无任何额外依赖。
 - **建议**：`src/shared/advice.ts` 依据上下文占用、轮次、命中率、费用与模型构成，对照你的阈值给出可执行建议。
 
 ## 配置项
@@ -95,7 +96,7 @@ curl http://127.0.0.1:<端口>/token-attention/api/health   # → {"ok":true,...
 npm run typecheck   # tsc --noEmit
 npm run check       # node --check src/client/index.js
 npm run build       # tsc 编译 dist/
-npm run demo        # 采集层演示（幂等 / 峰谷计价 / 聚合校正断言，全绿）
+npm run selftest   # 采集层自测（幂等 / 峰谷计价 / 聚合校正断言）
 npm pack            # 产出发布 tarball
 ```
 

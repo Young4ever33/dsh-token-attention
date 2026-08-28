@@ -19,3 +19,8 @@ archive/
 # logs
 *.log
 npm-debug.log*
+
+# session scratch (PR watch, market submission)
+tmp-market/
+tasks/pr-watch.json
+tasks/watch-pr.mjs

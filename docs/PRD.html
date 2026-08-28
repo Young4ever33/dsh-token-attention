@@ -592,7 +592,7 @@ pre code{background:none; border:none; padding:0;}
 <section id="m1">
   <h2>13 · PRD 细化：M1 数据采集层设计（v0.2 草案）</h2>
   <div class="card">
-    <p>范围：细化 §5-FR1 / §8 技术方案 / §9 数据模型中 <b>M1（数据地基）</b> 部分；M2/M3/M4 不在本章。配套原型：<code>src/node/</code>（collector + store + pricing + demo）。</p>
+    <p>范围：细化 §5-FR1 / §8 技术方案 / §9 数据模型中 <b>M1（数据地基）</b> 部分；M2/M3/M4 不在本章。配套原型：<code>src/node/</code>（collector + store + pricing + selftest）。</p>
     <table>
       <tr><th>项</th><th>内容</th></tr>
       <tr><td>目标</td><td>采集层 + SQLite + 聚合：把 DSH 运行期事件沉淀为 token 台账</td></tr>
@@ -700,8 +700,8 @@ P = 空闲价 × (高峰 ? 2 : 1)
 
   <h3>13.6 原型与验证</h3>
   <div class="card">
-    <p><code>src/node/demo.ts</code> 演示并断言（全部通过）：事件→落库（usage 四桶、reasoning、费用、goal revision 历史、subagent 父会话归并、compaction、会话元数据）；<b>幂等</b>（重复回放不重复记账）；<b>峰谷</b>（同 usage 高峰费用 = 2 × 空闲）；<b>聚合</b>（增量累加 = 全量重算，session_count 去重正确）。</p>
-    <p>运行：<code>node src/node/demo.ts</code>（Node 24 直接跑 TS，node:sqlite 零依赖；产物 data/demo-token_records.db）。接入真实 DSH：注册 config/cordis.patch.yml。</p>
+    <p><code>src/node/selftest.ts</code> 自测并断言（全部通过）：事件→落库（usage 四桶、reasoning、费用、goal revision 历史、subagent 父会话归并、compaction、会话元数据）；<b>幂等</b>（重复回放不重复记账）；<b>峰谷</b>（同 usage 高峰费用 = 2 × 空闲）；<b>聚合</b>（增量累加 = 全量重算，session_count 去重正确）。</p>
+    <p>运行：<code>node src/node/selftest.ts</code>（Node 24 直接跑 TS，node:sqlite 零依赖；产物 data/selftest-token_records.db）。接入真实 DSH：注册 config/cordis.patch.yml。</p>
   </div>
 
   <h3>13.7 待办/开放项</h3>

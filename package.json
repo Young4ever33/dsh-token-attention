@@ -1,6 +1,6 @@
 {
   "name": "dsh-token-attention",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Token Check（词元管理）— token 注意力管理面板（DSH 插件）",
   "license": "MIT",
   "author": "Young4ever33",
@@ -32,13 +32,13 @@
     "README.md",
     "README.zh.md",
     "docs/screenshots",
-    "!dist/node/demo.js"
+    "!dist/node/selftest.js"
   ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "demo": "node src/node/demo.ts",
+    "selftest": "node src/node/selftest.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "check": "node --check src/client/index.js",

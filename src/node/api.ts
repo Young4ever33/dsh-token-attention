@@ -22,6 +22,7 @@ import {
 } from '../shared/quality.ts';
 import { generateAdvice, idleHint, shortModel, type AdviceCard } from '../shared/advice.ts';
 import { DEFAULT_PRICES, PEAK_PERIODS, estimateCost } from '../shared/pricing.ts';
+import type { ProjectionsReader } from './projections.ts';
 
 /** goals 按 id 去重，取最新 revision（queryGoals 按 id, revision DESC 排序）。 */
 function latestGoals(goals: GoalRow[]): GoalRow[] {
@@ -38,6 +39,10 @@ function latestGoals(goals: GoalRow[]): GoalRow[] {
 export interface PanelApiOptions {
   store: TokenStore;
   log?: (msg: string) => void;
+  /** 官方投影读取器（可选）：base 层挂载 token-meter/session-stats 时提供，否则为 null。 */
+  getProjections?: () => ProjectionsReader | null;
+  /** 归档会话 id 集合（来自 workspaceRegistry.archivedSessionIds；服务缺失时返回空集）。 */
+  getArchivedSessionIds?: () => ReadonlySet<string>;
 }
 
 type Handler = (req: any, res: any, pathname: string, query: URLSearchParams) => void | Promise<void>;
@@ -223,7 +228,9 @@ export function createPanelApi(opts: PanelApiOptions): Handler {
 
   /** 会话列表（含健康度、模型拆解、任务类型）。 */
   const buildSessionItems = () => {
+    const projections = opts.getProjections?.() ?? null;
     const excluded = duplicateExcluded();
+    const archivedIds = opts.getArchivedSessionIds?.() ?? new Set<string>();
     const sessions = store.querySessions().filter((s) => !excluded.has(s.id));
     const statsBySession = new Map(store.querySessionStats().map((s) => [s.session_id, s]));
     const goalsById = new Map(store.queryGoals().map((g) => [g.id, g]));
@@ -244,10 +251,22 @@ export function createPanelApi(opts: PanelApiOptions): Handler {
       const hitRate = cacheHitRatePct(hit, miss);
       const goal = s.goal_id ? goalsById.get(s.goal_id) : undefined;
       const goalType = goal ? classifyTaskType(goal.objective, s.title).id : null;
-      const lastMsg = store.queryLastAssistantMessage(s.id);
-      const promptTokens = lastMsg ? (lastMsg.input_hit ?? 0) + (lastMsg.input_miss ?? 0) : null;
-      const contextUsedPct = occupancyPct(promptTokens, s.context_window);
-      const turns = s.turn_count + 1;
+      // 上下文占用：优先官方 contextPressure（projectedTokens 对压缩即时响应，
+      // 容量优先官方 contextWindow），缺失时回退到自有算法（末轮 prompt / 存储的 context_window）。
+      const pressure = projections !== null ? projections.contextPressure(s.id) : null;
+      const pressureUsed = pressure !== null ? (pressure.projectedTokens ?? pressure.pressureTokens) : null;
+      let contextUsedPct: number | null = null;
+      if (pressureUsed != null) {
+        contextUsedPct = occupancyPct(pressureUsed, pressure?.contextWindow ?? s.context_window);
+      }
+      if (contextUsedPct === null) {
+        const lastMsg = store.queryLastAssistantMessage(s.id);
+        const promptTokens = lastMsg ? (lastMsg.input_hit ?? 0) + (lastMsg.input_miss ?? 0) : null;
+        contextUsedPct = occupancyPct(promptTokens, s.context_window);
+      }
+      // 会话统计：官方 sessionStats（与内置统计条同源），缺失时回退到自有轮次计数。
+      const stats = projections !== null ? projections.sessionStats(s.id) : null;
+      const turns = stats !== null ? stats.turns : s.turn_count + 1;
       const compactionCount = compactionBySession.get(s.id) ?? 0;
       const prefixStable = compactionCount <= 1;
       const turnEff = hit + miss > 0 ? output / (hit + miss) : null;
@@ -272,7 +291,16 @@ export function createPanelApi(opts: PanelApiOptions): Handler {
         goalId: s.goal_id, goalPhase: goal?.phase ?? null, goalObjective: goal?.objective ?? null,
         goalType, typeLabel: goalType != null ? typeLabel(goalType) : null,
         isSubagent: subagentSessions.has(s.id), parentSession: s.parent_session,
+        archived: archivedIds.has(s.id),
         compactionCount, attention, health, contextUsedPct,
+        // 官方 sessionStats（无投影时为 null）：步数 / LLM / 工具 / 首 token / 解码
+        steps: stats?.steps ?? null,
+        llmMs: stats?.llmMs ?? null,
+        toolMs: stats?.toolMs ?? null,
+        ttftMs: stats?.ttftMs ?? null,
+        ttftSteps: stats?.ttftSteps ?? null,
+        decodeMs: stats?.decodeMs ?? null,
+        decodeTokens: stats?.decodeTokens ?? null,
         interruptRate: interruptRatePct(interrupted, st?.msg_count ?? 0),
         reasoningShare: reasoningSharePct(reasoning, output),
         outputShare: tokens > 0 ? round1((output / tokens) * 100) : null,

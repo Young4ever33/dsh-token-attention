@@ -1,8 +1,13 @@
 # PR: Add Young4ever33/dsh-token-attention (usage)
 
 > 目标仓库：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin
-> 状态：分支已推送到 fork（`Young4ever33/awesome-dsh-plugin` 的 `add-dsh-token-attention` 分支），
-> **等待仓库满 1 天（2026-08-23 19:10 北京时间）后创建 PR**（CI 有 repo age ≥ 1 天检查）。
+> 状态（2026-08-24）：**PR 尚未创建，改为手动提交**。
+> ⚠️ 旧的 fork 分支 `add-dsh-token-attention` 落后 main 233 个提交，直接提 PR 会被 CI 的
+> **Stale-fork guard** 打回（删除过多已有条目）。必须先基于最新 main 重建分支并重新生成 README。
+> 已准备好的提交材料（校验过，README 基于最新 main 生成、各 +1 行）：
+> - `tmp-market/awesome-dsh-plugin-main/data/plugins/Young4ever33__dsh-token-attention.yml`
+> - `tmp-market/awesome-dsh-plugin-main/README.md` / `README.zh.md`
+> 手动提交步骤见本文件末尾「手动提交步骤」。
 
 ## 实际提交内容（与 CI 要求一致）
 
@@ -42,3 +47,39 @@ POST /repos/awesome-dsh-plugin/awesome-dsh-plugin/pulls
   "body": "见本文件上文：新增 dsh-token-attention（Token Check · 词元管理）插件条目，README 已用官方脚本重新生成。"
 }
 ```
+
+## 手动提交步骤（2026-08-24 更新）
+
+在你自己电脑上（git 可用、能访问 GitHub）：
+
+```powershell
+# 1) 克隆 fork 并同步最新上游 main
+git clone https://github.com/Young4ever33/awesome-dsh-plugin.git
+cd awesome-dsh-plugin
+git remote add upstream https://github.com/awesome-dsh-plugin/awesome-dsh-plugin.git
+git fetch upstream main
+
+# 2) 基于最新 main 重建提交分支（覆盖旧的落后分支）
+git checkout -B add-dsh-token-attention upstream/main
+
+# 3) 放入已准备好的 3 个文件（README 已用官方脚本基于最新 main 生成）
+Copy-Item "..\03-dsh-token-attention\tmp-market\awesome-dsh-plugin-main\data\plugins\Young4ever33__dsh-token-attention.yml" data\plugins\
+Copy-Item "..\03-dsh-token-attention\tmp-market\awesome-dsh-plugin-main\README.md" README.md
+Copy-Item "..\03-dsh-token-attention\tmp-market\awesome-dsh-plugin-main\README.zh.md" README.zh.md
+# （也可改为本地 npm ci + node scripts/generate-readme.mjs，结果一致）
+
+# 4) 提交并推送到 fork
+git add data/plugins/Young4ever33__dsh-token-attention.yml README.md README.zh.md
+git commit -m "Add Young4ever33/dsh-token-attention (usage)"
+git push -f origin add-dsh-token-attention
+
+# 5) 创建 PR（gh 未登录先 gh auth login）
+gh pr create --repo awesome-dsh-plugin/awesome-dsh-plugin --base main --head Young4ever33:add-dsh-token-attention `
+  --title "Add Young4ever33/dsh-token-attention (usage)" --body "Add dsh-token-attention (usage). Entry + regenerated READMEs."
+```
+
+PR 创建后等两个 CI：`PR check`（stale-fork guard / README 一致性 / awesome-lint）和
+`Submission gate`（dsh.bundle、repo age ≥ 1 天、commits ≥ 10）。均已满足：13 commits、
+仓库已满 2 天、`dsh.bundle` 已声明、`dsh-plugin` topic 已加。
+
+后续待办：`npm publish`（npm 包名 `dsh-token-attention` 当前可用，市场安装会优先走 npm tarball）。

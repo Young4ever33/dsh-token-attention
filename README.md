@@ -75,6 +75,7 @@ curl http://127.0.0.1:<port>/token-attention/api/health   # → {"ok":true,...}
 
 - **Collection**: the node half subscribes to DSH's `session/event` stream (usage, goal, subagent, compaction, turn) and writes normalized records to SQLite; a startup backfill replays existing sessions with an idempotent `last_seq` cursor.
 - **Aggregation**: hourly incremental rollups into `daily_agg`, with a daily full rebuild for correction.
+- **Official projection adapter (optional)**: when the base layer mounts `session-projection` + `token-meter` + `session-stats`, the session card reads context occupancy from `contextPressure.projectedTokens` (compaction-reactive, official capacity) and turn/step/LLM/tool/decode stats from `sessionStats` (same source as DSH's built-in stats bar); it falls back to its own computation when those units are absent — no extra dependencies.
 - **Advice**: `src/shared/advice.ts` evaluates context occupancy, turns, hit rate, cost and model mix against your thresholds and suggests concrete actions.
 
 ## Configuration
@@ -95,7 +96,7 @@ Settings are editable in the panel and saved to SQLite:
 npm run typecheck   # tsc --noEmit
 npm run check       # node --check src/client/index.js
 npm run build       # tsc → dist/
-npm run demo        # collection-layer demo (idempotency / peak pricing / aggregation assertions)
+npm run selftest    # collection-layer self-test (idempotency / peak pricing / aggregation assertions)
 npm pack            # build the publish tarball
 ```
 

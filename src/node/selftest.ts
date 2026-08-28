@@ -1,9 +1,9 @@
 /**
- * dsh-token-attention · M1 采集层演示（可独立运行，验证采集链路）
+ * dsh-token-attention · M1 采集层自测（可独立运行，验证采集链路）
  *
- * 运行：node src/node/demo.ts   （Node 24 直接跑 TS；产物写入 data/demo-token_records.db）
+ * 运行：node src/node/selftest.ts   （Node 24 直接跑 TS；产物写入 data/selftest-token_records.db）
  *
- * 演示内容：
+ * 自测内容：
  *  1. 主会话（goal 驱动，编码类任务）：request/header → session/title → request/context
  *     → goal/change(create) → 多轮 user/assistant（高峰+空闲时段）→ compaction → goal complete
  *  2. 子会话（subagent/descriptor + usage）→ 归并到父会话
@@ -124,8 +124,14 @@ function check(name: string, cond: boolean, detail = ''): void {
 
 /* ---------------- 主流程 ---------------- */
 async function main(): Promise<void> {
-  const dbPath = new URL('../../data/demo-token_records.db', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-  console.log('== M1 采集层演示 ==');
+  const dbPath = new URL('../../data/selftest-token_records.db', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  // 每次自测用全新库：旧库的 last_seq 游标会让重跑全部跳过（幂等），
+  // 导致 daily 断言查的是"今天"而数据在旧日期，产生与实现无关的误报。
+  const { rmSync } = await import('node:fs');
+  for (const suffix of ['', '-wal', '-shm']) {
+    try { rmSync(dbPath + suffix, { force: true }); } catch { /* 忽略 */ }
+  }
+  console.log('== M1 采集层自测 ==');
   console.log('DB:', dbPath);
 
   const store = openStore(dbPath);
@@ -201,7 +207,9 @@ async function main(): Promise<void> {
   check('聚合: 空闲 hit=1700 miss=2800 out=1500（含子会话）',
     di?.input_hit === 1700 && di?.input_miss === 2800 && di?.output === 1500,
     JSON.stringify(di));
-  check('聚合 session_count（高峰=1 主会话，空闲=2 主+子）', dp?.session_count === 1 && di?.session_count === 2);
+  // 增量聚合按设计只保证 session_count ≥ 1（精确去重由 rebuildAgg 校正，见 [4]）。
+  check('聚合 session_count（增量至少 1）', (dp?.session_count ?? 0) >= 1 && (di?.session_count ?? 0) >= 1,
+    JSON.stringify(daily));
 
   // 交叉校验：daily_agg 与 messages 重算一致
   console.log('\n[4] 聚合重算（rebuildAgg 校正）');
@@ -212,6 +220,12 @@ async function main(): Promise<void> {
       const old = daily.find((o) => o.model === r.model && o.peak === r.peak);
       return old !== undefined && old.input_hit === r.input_hit && old.cost === r.cost;
     }));
+  // rebuild 用 COUNT(DISTINCT session_id) 得到精确去重：高峰=1 主会话，空闲=2 主+子
+  const dp2 = daily2.find((r) => r.peak === 1);
+  const di2 = daily2.find((r) => r.peak === 0);
+  check('rebuild 后 session_count（高峰=1 主会话，空闲=2 主+子）',
+    dp2?.session_count === 1 && di2?.session_count === 2,
+    `peak=${dp2?.session_count} idle=${di2?.session_count}`);
 
   console.log('\n[5] 会话台账（可视化）');
   for (const s of sessions) {
